@@ -1,14 +1,17 @@
 # SQL for Data Analysis | شاهد كيف أصبح الفيل والدرفيل أصدقاء
 
-| Section                                                                                                | Topics                                                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [00. Course is not full](#00-course-is-not-full-we-will-need-more-topics-will-be-added-when-got-known) | more topics later                                                                                                                                                         |
-| [01. Installation and Post Installation](#01-installation-and-post-installation)                       | [Docker](#-docker) · [MySQL setup](#-mysql-setup) · [Databases and tables](#-databases-and-tables) · [Data directory](#-inside-the-default-mysql-dir-varlibmysql)         |
-| [02. MySQL Design and Modeling](#02-mysql-design-and-modeling)                                         | [Issue no.1](#issue-no1) · [Issue no.2](#issue-no2) · [Issue no.3](#issue-no3) · [Normalization](#db-normalization-levels) · [Example](#example-from-denormalized-to-3nf) |
+| Section | Topics |
+| ------- | ------ |
+| [00. Course is not full](#00-course-is-not-full-we-will-need-more-topics-will-be-added-when-got-known) | security · availability · installation · initialization · performance · scalability |
+| [01. Installation and Post Installation](#01-installation-and-post-installation) | [Docker](#-docker) · [MySQL setup](#-mysql-setup) · [Databases and tables](#-databases-and-tables) · [Data directory](#-inside-the-default-mysql-dir-varlibmysql) |
+| [02. MySQL Design and Modeling](#02-mysql-design-and-modeling) | [Issue no.1](#issue-no1) · [Issue no.2](#issue-no2) · [Issue no.3](#issue-no3) · [Normalization](#db-normalization-levels) · [Example](#example-from-denormalized-to-3nf) · [Keys](#primary-key-vs-foreign-key) · [OLTP vs OLAP](#oltp-vs-olap-databases) |
+| [03. Introduction to SQL Language](#03-introduction-to-sql-language) | [DML](#data-manipulation-language-dml) · [DDL](#data-definition-language-ddl) · [DCL](#data-control-language-dcl) · [Collation](#collation) |
 
 ---
 
 ## 00. Course is not full we will need more topics will be added when got known
+
+- topics to be added later: security, availability, installation, initialization, performance, scalability of (mysql, postgresql);
 
 ---
 
@@ -388,6 +391,102 @@ erDiagram
 
 - so we start with the superset that has all the information and let's put them in 1 table.
 - after that we separate them into subsets, and whatever can be deducted from other simpler information or columns gets its own subset, with more subsets in each normalization form or level.
+
+### Primary Key vs Foreign Key
+
+- ***Key:*** `a column or a combination of columns (at least 1 and at most all of them) whose value identifies 1 row only, so whenever we call the Key it will always output only 1 deterministic row telling only 1 unique story.`
+- ***Candidate Keys:*** `all the keys with the least amount of columns (if you remove any column from them they stop identifying the row), like StudentID and NationalID in the students table.`
+- ***Primary Key:*** `the 1 candidate key we choose to be the official id of the row (can't repeat and can't be NULL, main goal is to link between 2 tables and for search). the other candidates are called alternate keys.`
+- ***Foreign Key:*** `Primary Key but used outside his table (used in table 'B') to represent his original table (table 'A') whole row data into this foreign table (table 'B') without the need to rewrite the whole row again (representing the same story again with only 1 value and its values must exist in the primary key of the original table or be NULL);`
+
+```sql
+CREATE TABLE Student_Details (
+    StudentID  INT PRIMARY KEY,
+    NationalID CHAR(14) UNIQUE,      -- candidate (alternate) key
+    GivenNames VARCHAR(50),
+    Surname    VARCHAR(50)
+);
+
+CREATE TABLE Student_Marks (
+    StudentID  INT,
+    CourseName VARCHAR(50),
+    Year       INT,
+    Sem        TINYINT,
+    Pctg       DECIMAL(5,2),
+    PRIMARY KEY (StudentID, CourseName, Year, Sem),                -- composite key
+    FOREIGN KEY (StudentID) REFERENCES Student_Details (StudentID) -- points to table 'A'
+);
+```
+
+### OLTP vs OLAP Databases
+
+- ***OLTP (Online Transaction Processing - RDBMS):*** `everything or action / transaction got written in the db (better for CRUD operations, saves disk space, preferred to be normalized, optimized for heavy writing) => CREATE, READ, UPDATE, DELETE;`
+- ***OLAP (Online Analytical Processing - DATA Warehouse):*** `reporting of some analytics about millions of saved data in the db to deduct or form a conclusion or report (better to be denormalized as it consumes heavy resources in the read, optimized for write once, read many times) => READ, ANALYZE`
+- each is a separate db derived from the original db to do only 1 task to reserve the performance, security and availability (a huge READ competes with the writes for resources and can lock the targeted tables from modification or change) or can be the same db if this is the only objective of creation (rarely);
+
+```mermaid
+flowchart LR
+    A["🧾 OLTP<br/>(MySQL, PostgreSQL)"] -- "copy data (ETL)" --> B["📊 OLAP<br/>(Data Warehouse)"]
+    B --> C["📈 reports and analytics"]
+```
+
+| | OLTP | OLAP |
+| --- | ---- | ---- |
+| Purpose | run the business, every transaction | analyze the business, reports |
+| Operations | CREATE, READ, UPDATE, DELETE | READ, ANALYZE |
+| Design | normalized | denormalized |
+| Optimized for | heavy writing | write once, read many times |
+
+---
+
+## 03. Introduction to SQL Language
+
+### Data Manipulation Language (DML)
+
+`any query that manipulate the data in the db (rows and columns)`
+
+***SELECT*** , ***INSERT*** , ***UPDATE*** , ***DELETE*** , ***MERGE*** *(compare source and target then INSERT / UPDATE / DELETE, not supported in MySQL)* , ***UPSERT*** *(INSERT, and UPDATE instead if it already exists, in MySQL: INSERT ... ON DUPLICATE KEY UPDATE)*
+
+- SELECT is sometimes separated into its own group called DQL (Data Query Language);
+
+### Data Definition Language (DDL)
+
+`any query that manipulates the db structure (db and tables)`
+
+***CREATE*** , ***ALTER*** , ***DROP*** , ***TRUNCATE***
+
+### Data Control Language (DCL)
+
+`user related configs, security, permissions`
+
+***GRANT*** , ***REVOKE***
+
+### Collation
+
+- collate or collation is the set of rules (behaviour) the engine follows to compare and sort the chars of a character set;
+- accent sensitive means whether the engine can differ between same letters but with different marks or not, for example the "a" in english and "à" are different if it's sensitive and the same if not;
+- we can use the collate in these positions (server, db, table, column and query), and the most specific one overrides the one before it:
+  1. in db creation
+  2. in table or column creation
+  3. in query writing
+- format of collation is: charset_UCAversion_accent_case;
+
+| Part | Meaning |
+| ---- | ------- |
+| utf8mb4 | character set supporting full Unicode, including emojis and supplementary characters |
+| 0900 | based on Unicode Collation Algorithm (UCA) version 9.0.0 |
+| as / ai | accent sensitive (a ≠ à) / accent insensitive (a = à) |
+| cs / ci | case sensitive (a ≠ A) / case insensitive (a = A) |
+
+> `utf8mb4_0900_as_cs` = utf8mb4 + UCA 9.0.0 + accent sensitive + case sensitive (the mysql 8 default is `utf8mb4_0900_ai_ci`)
+
+```sql
+CREATE DATABASE testdb COLLATE utf8mb4_0900_as_cs;                    -- 1. in db creation
+CREATE TABLE tbl2 (name VARCHAR(20) COLLATE utf8mb4_0900_ai_ci);      -- 2. in table / column creation
+SELECT 'a' = 'à' COLLATE utf8mb4_0900_ai_ci;                          -- 3. in query writing => 1 (same)
+SELECT 'a' = 'à' COLLATE utf8mb4_0900_as_cs;                          -- 3. in query writing => 0 (different)
+SHOW COLLATION LIKE 'utf8mb4_0900%';                                  -- show all of them
+```
 
 ---
 
